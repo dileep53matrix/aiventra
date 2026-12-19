@@ -1,5 +1,6 @@
 import os
 import json
+from fastapi.responses import FileResponse
 from fastapi import FastAPI, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
@@ -21,6 +22,10 @@ app.add_middleware(
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 MODEL = "gemini-2.5-flash"
+
+@app.get("/")
+async def home():
+    return FileResponse("gemini-code-1778326592234.html")
 
 
 @app.post("/api/parse-autopsy")
