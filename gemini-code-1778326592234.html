@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIVENTRA // CLASSIFIED TERMINAL v2.1</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/wavesurfer.js@7/dist/wavesurfer.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Rajdhani:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: { extend: { fontFamily: { sans: ['Rajdhani', 'sans-serif'], mono: ['Fira Code', 'monospace'] }, colors: { fbi: { dark: '#050a0f', panel: '#0a1520', border: '#1c3144', accent: '#00f0ff', red: '#ff003c', green: '#00ff66', alert: '#ffb703' } } } }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #050a0f;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #1c3144;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00f0ff;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.1) 50%, rgba(0, 0, 0, 0.1));
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 50;
+            opacity: 0.6;
+        }
+
+        .data-panel {
+            background: rgba(10, 21, 32, 0.85);
+            border: 1px solid #1c3144;
+            box-shadow: inset 0 0 20px rgba(0, 240, 255, 0.05);
+        }
+
+        .blinking {
+            animation: blinker 1.5s linear infinite;
+        }
+
+        @keyframes blinker {
+            50% {
+                opacity: 0;
+            }
+        }
+
+        /* Radar Sweep Animation */
+        .radar-sweep {
+            position: absolute;
+            width: 50%;
+            height: 50%;
+            top: 0;
+            left: 50%;
+            transform-origin: bottom left;
+            background: linear-gradient(90deg, rgba(0, 240, 255, 0) 0%, rgba(0, 240, 255, 0.4) 100%);
+            animation: sweep 4s infinite linear;
+            border-right: 2px solid #00f0ff;
+        }
+
+        @keyframes sweep {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Ping Animation */
+        .ping {
+            animation: ping-anim 2s infinite cubic-bezier(0, 0, 0.2, 1);
+        }
+
+        @keyframes ping-anim {
+
+            75%,
+            100% {
+                transform: scale(2);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+
+<body class="flex h-screen bg-fbi-dark text-slate-300 font-sans overflow-hidden">
+    <div class="scanlines"></div>
+
+    <div id="boot-screen"
+        class="fixed inset-0 bg-black z-50 flex flex-col justify-end p-8 font-mono text-fbi-green text-sm pointer-events-none transition-opacity duration-1000">
+        <div id="boot-text" class="flex flex-col gap-2 opacity-80"></div>
+    </div>
+    <aside class="w-72 bg-fbi-panel border-r border-fbi-border flex flex-col z-20 shadow-[5px_0_15px_rgba(0,0,0,0.5)]">
+        <div class="h-20 flex items-center justify-center border-b border-fbi-border bg-black">
+            <i
+                class="fa-solid fa-shield-halved text-fbi-accent text-3xl mr-3 drop-shadow-[0_0_10px_rgba(0,240,255,0.8)]"></i>
+            <div>
+                <h1 class="text-3xl font-bold tracking-[0.2em] text-white">AIVENTRA</h1>
+                <p class="text-[10px] text-fbi-red font-mono tracking-widest uppercase">Dept. of Intelligence</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 p-4 space-y-2 mt-2 overflow-y-auto" id="sidebar-nav">
+            <p class="px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 font-mono">Core Modules
+            </p>
+
+            <button onclick="switchTab('dashboard', this)"
+                class="nav-btn w-full text-left px-4 py-3 transition-all duration-200 border-l-2 bg-fbi-border/50 border-fbi-accent text-fbi-accent font-semibold uppercase tracking-wider text-sm flex justify-between">
+                <span><i class="fa-solid fa-satellite-dish w-6"></i> Command Net</span><i
+                    class="fa-solid fa-chevron-right text-[10px] mt-1"></i>
+            </button>
+            <button onclick="switchTab('autopsy', this)"
+                class="nav-btn w-full text-left px-4 py-3 transition-all duration-200 border-l-2 border-transparent hover:bg-fbi-border/30 hover:text-white text-slate-400 font-semibold uppercase tracking-wider text-sm">
+                <i class="fa-solid fa-skull w-6"></i> Autopsy & Tox
+            </button>
+            <button onclick="switchTab('map', this)"
+                class="nav-btn w-full text-left px-4 py-3 transition-all duration-200 border-l-2 border-transparent hover:bg-fbi-border/30 hover:text-white text-slate-400 font-semibold uppercase tracking-wider text-sm">
+                <i class="fa-solid fa-crosshairs w-6"></i> Geo-Tracking
+            </button>
+            <button onclick="switchTab('bio', this)"
+                class="nav-btn w-full text-left px-4 py-3 transition-all duration-200 border-l-2 border-transparent hover:bg-fbi-border/30 hover:text-white text-slate-400 font-semibold uppercase tracking-wider text-sm">
+                <i class="fa-solid fa-fingerprint w-6"></i> Biometrics Db
+            </button>
+            <button onclick="switchTab('cyber', this)"
+                class="nav-btn w-full text-left px-4 py-3 transition-all duration-200 border-l-2 border-transparent hover:bg-fbi-border/30 hover:text-white text-slate-400 font-semibold uppercase tracking-wider text-sm">
+                <i class="fa-solid fa-network-wired w-6"></i> Cyber Forensics
+            </button>
+            <button onclick="switchTab('sigint', this)"
+                class="nav-btn w-full text-left px-4 py-3 transition-all duration-200 border-l-2 border-transparent hover:bg-fbi-border/30 hover:text-white text-slate-400 font-semibold uppercase tracking-wider text-sm">
+                <i class="fa-solid fa-waveform w-6 text-yellow-500"></i> SIGINT & WIRETAP
+            </button>
+        </nav>
+        <div class="p-4 border-t border-fbi-border bg-black text-center text-[10px] font-mono text-fbi-green blinking">
+            SYS.OP: SECURE CONNECTION</div>
+    </aside>
+
+    <div class="flex-1 flex flex-col relative z-10">
+
+        <header
+            class="h-16 bg-fbi-panel border-b border-fbi-border flex items-center justify-between px-6 shadow-md relative">
+            <div class="flex items-center space-x-4">
+                <div class="bg-fbi-red text-black text-[10px] font-bold px-2 py-1 uppercase tracking-widest blinking">
+                    Top Secret // Noforn</div>
+            </div>
+            <div class="flex-1 max-w-xl mx-8 relative">
+                <input type="text" placeholder="QUERY DATABASE (WARRANTS, SUSPECTS)..."
+                    class="w-full bg-fbi-dark border border-fbi-border text-fbi-accent font-mono text-sm px-4 py-2 pl-10 focus:outline-none focus:border-fbi-accent transition-all uppercase">
+                <i class="fa-solid fa-terminal absolute left-3 top-3 text-fbi-accent text-xs"></i>
+            </div>
+            <div class="flex items-center gap-6 text-fbi-accent font-mono text-xs">
+                <div><i class="fa-regular fa-clock mr-1"></i> <span id="clock">00:00:00</span> UTC</div>
+                <button onclick="toggleFullScreen()" class="hover:text-white transition group"
+                    title="Engage Fullscreen">
+                    <i class="fa-solid fa-expand text-lg group-hover:scale-110 transition-transform"></i>
+                </button>
+            </div>
+        </header>
+
+        <main
+            class="flex-1 overflow-y-auto p-6 scroll-smooth bg-[url('https://www.transparenttextures.com/patterns/black-scales.png')] relative">
+
+            <div id="view-dashboard" class="view-section block space-y-6 max-w-[1600px] mx-auto pb-10">
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="data-panel p-5 border-l-4 border-l-fbi-red">
+                        <div class="text-[11px] font-bold uppercase text-slate-500">Threat Level</div>
+                        <div class="text-3xl font-bold text-fbi-red mt-1">DEFCON 3</div>
+                    </div>
+                    <div class="data-panel p-5 border-l-4 border-l-fbi-accent">
+                        <div class="text-[11px] font-bold uppercase text-slate-500">Active Cases</div>
+                        <div class="text-3xl font-bold text-white mt-1">1,204</div>
+                    </div>
+                    <div class="data-panel p-5 border-l-4 border-l-fbi-green">
+                        <div class="text-[11px] font-bold uppercase text-slate-500">Nodes Online</div>
+                        <div class="text-3xl font-bold text-fbi-green mt-1">98.2%</div>
+                    </div>
+                    <div class="data-panel p-5 border-l-4 border-l-purple-500">
+                        <div class="text-[11px] font-bold uppercase text-slate-500">Data Processed</div>
+                        <div class="text-3xl font-bold text-white mt-1">14.2TB</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="data-panel p-6 lg:col-span-2 flex flex-col h-64">
+                        <h3 class="text-sm font-bold text-white uppercase mb-2 border-b border-fbi-border pb-2"><i
+                                class="fa-solid fa-wave-square text-fbi-accent mr-2"></i>Anomaly Radar</h3>
+                        <div class="relative flex-1 w-full">
+                            <canvas id="radarChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="data-panel p-4 flex flex-col h-64">
+                        <h3 class="text-sm font-bold text-white uppercase mb-2 border-b border-fbi-border pb-2"><i
+                                class="fa-solid fa-terminal text-fbi-green mr-2"></i>AI Stream</h3>
+                        <div id="terminal-box"
+                            class="flex-1 overflow-hidden font-mono text-[10px] bg-black p-2 border border-fbi-border flex flex-col justify-end space-y-1">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="data-panel p-6">
+                        <h3
+                            class="text-sm font-bold text-white uppercase tracking-wider mb-4 border-b border-fbi-border pb-2">
+                            <i class="fa-solid fa-video text-fbi-accent mr-2"></i>Live Jurisdiction Feeds
+                        </h3>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div
+                                class="bg-black aspect-video relative border border-slate-800 overflow-hidden flex items-center justify-center">
+                                <span
+                                    class="absolute top-1 left-1 bg-fbi-red text-black text-[8px] px-1 font-bold blinking z-10">LIVE</span>
+                                <span
+                                    class="absolute bottom-1 right-1 text-fbi-green font-mono text-[8px] z-10 bg-black/80 px-1">CAM-01:
+                                    LOCAL TERMINAL</span>
+                                <video id="real-webcam"
+                                    class="absolute inset-0 w-full h-full object-cover opacity-80 filter grayscale contrast-125"
+                                    autoplay playsinline muted></video>
+                                <div
+                                    class="absolute inset-4 border border-fbi-green opacity-50 pointer-events-none z-10">
+                                </div>
+                            </div>
+
+                            <div
+                                class="bg-black aspect-video relative border border-slate-800 overflow-hidden pointer-events-none">
+                                <span
+                                    class="absolute top-1 left-1 bg-fbi-red text-black text-[8px] px-1 font-bold blinking z-10">LIVE</span>
+                                <span
+                                    class="absolute bottom-1 right-1 text-fbi-green font-mono text-[8px] z-10 bg-black/80 px-1">CAM-12:
+                                    HIGHWAY BORDER</span>
+                                <video
+                                    class="absolute inset-0 w-full h-full object-cover filter grayscale contrast-125 opacity-80"
+                                    autoplay loop muted playsinline src="traffic.mp4"></video>
+                                <div class="absolute inset-4 border border-fbi-green opacity-50 z-10"></div>
+                            </div>
+
+                            <div
+                                class="bg-black aspect-video relative border border-slate-800 overflow-hidden pointer-events-none">
+                                <span
+                                    class="absolute top-1 left-1 bg-fbi-red text-black text-[8px] px-1 font-bold blinking z-10">LIVE</span>
+                                <span
+                                    class="absolute bottom-1 right-1 text-fbi-green font-mono text-[8px] z-10 bg-black/80 px-1">CAM-89:
+                                    TOKYO INT.</span>
+                                <video
+                                    class="absolute inset-0 w-full h-full object-cover filter grayscale contrast-125 opacity-80"
+                                    autoplay loop muted playsinline src="tokyo.mp4"></video>
+                                <div class="absolute inset-4 border border-fbi-green opacity-50 z-10"></div>
+                            </div>
+
+                            <div
+                                class="bg-black aspect-video relative border border-slate-800 overflow-hidden pointer-events-none">
+                                <span
+                                    class="absolute top-1 left-1 bg-yellow-500 text-black text-[8px] px-1 font-bold z-10">REC</span>
+                                <span
+                                    class="absolute bottom-1 right-1 text-slate-400 font-mono text-[8px] z-10 bg-black/80 px-1">SAT-X9:
+                                    ORBITAL</span>
+                                <video
+                                    class="absolute inset-0 w-full h-full object-cover filter grayscale contrast-125 opacity-80"
+                                    autoplay loop muted playsinline src="space.mp4"></video>
+                                <div class="absolute inset-4 border border-fbi-green opacity-50 z-10"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-6">
+                        <div class="data-panel p-4 flex gap-4 items-center">
+                            <div id="dash-pic-frame"
+                                class="w-24 h-24 border-2 border-fbi-green border-dashed flex items-center justify-center relative bg-fbi-green/10 overflow-hidden">
+                                <i class="fa-solid fa-user text-fbi-green text-3xl"></i>
+                                <div
+                                    class="absolute top-0 left-0 w-full h-1 bg-fbi-green animate-[bounce_2s_infinite] z-10">
+                                </div>
+                            </div>
+
+                            <div>
+                                <h4 class="text-fbi-red font-bold uppercase text-sm"><i
+                                        class="fa-solid fa-triangle-exclamation"></i> High Probability Match</h4>
+                                <p id="dash-match-id" class="text-xs font-mono text-slate-300 mt-1">ID: AWAITING
+                                    UPLOAD...</p>
+                                <p class="text-xs font-mono text-slate-400">Match Confidence: <span id="dash-match-conf"
+                                        class="text-fbi-green">0.0%</span></p>
+                                <button
+                                    class="mt-2 text-[10px] bg-fbi-border text-white px-3 py-1 hover:bg-fbi-accent hover:text-black uppercase">View
+                                    Dossier</button>
+                            </div>
+                        </div>
+
+                        <div class="data-panel flex-1 p-4">
+                            <h3
+                                class="text-xs font-bold text-white uppercase tracking-wider mb-2 border-b border-fbi-border pb-1">
+                                Automated Forensic Queue</h3>
+                            <table class="w-full text-left font-mono text-[10px] text-slate-300">
+                                <thead>
+                                    <tr class="text-slate-500 border-b border-slate-800">
+                                        <th class="py-1">CASE ID</th>
+                                        <th>MODULE</th>
+                                        <th>STATUS</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="border-b border-slate-800/50 hover:bg-slate-800/30">
+                                        <td class="py-2 text-fbi-accent">#492-AX</td>
+                                        <td>Autopsy NLP</td>
+                                        <td class="text-fbi-green">COMPLETED</td>
+                                    </tr>
+                                    <tr class="border-b border-slate-800/50 hover:bg-slate-800/30">
+                                        <td class="py-2 text-fbi-accent">#501-BZ</td>
+                                        <td>Ballistics Match</td>
+                                        <td class="text-yellow-400">PROCESSING (68%)</td>
+                                    </tr>
+                                    <tr class="hover:bg-slate-800/30">
+                                        <td class="py-2 text-fbi-accent">#502-CX</td>
+                                        <td>Toxicology Data</td>
+                                        <td class="text-slate-500">QUEUED</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-autopsy" class="view-section hidden max-w-4xl mx-auto mt-10">
+                <div class="data-panel p-10 border-t-4 border-fbi-accent relative overflow-hidden">
+                    <div id="upload-phase" class="text-center block">
+                        <i class="fa-solid fa-microscope text-6xl text-fbi-accent mb-6"></i>
+                        <h2 class="text-2xl font-bold text-white uppercase mb-2">Medical Examiner AI Parser</h2>
+                        <div onclick="startAutopsyScan()"
+                            class="mt-8 border-2 border-dashed border-slate-600 bg-black p-12 hover:border-fbi-accent transition cursor-pointer group">
+                            <i
+                                class="fa-solid fa-file-pdf text-4xl text-slate-600 group-hover:text-fbi-accent transition mb-4"></i>
+                            <p class="text-white font-mono text-sm">CLICK TO INITIATE UPLOAD SEQUENCE</p>
+                        </div>
+                    </div>
+                    <div id="scan-phase" class="hidden text-center py-12">
+                        <i class="fa-solid fa-spinner fa-spin text-6xl text-fbi-alert mb-6"></i>
+                        <h2 class="text-xl font-mono text-fbi-alert blinking uppercase mb-4">Parsing Medical
+                            Syntax...
+                        </h2>
+                        <div class="w-full bg-black h-4 border border-fbi-border relative overflow-hidden">
+                            <div
+                                class="absolute top-0 left-0 h-full bg-fbi-alert w-0 animate-[fillBar_3s_ease-in-out_forwards]">
+                            </div>
+                        </div>
+                    </div>
+                    <div id="result-phase" class="hidden text-left font-mono text-sm">
+                        <div class="flex justify-between items-center border-b border-fbi-border pb-4 mb-4">
+                            <h2 class="text-xl font-bold text-fbi-green uppercase"><i
+                                    class="fa-solid fa-check-circle mr-2"></i>Analysis Complete</h2>
+                            <button onclick="resetAutopsy()"
+                                class="border border-fbi-accent text-fbi-accent px-3 py-1 text-xs hover:bg-fbi-accent hover:text-black">NEW
+                                SCAN</button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-6 text-slate-300">
+                            <div><span class="text-slate-500">FILE ID:</span> <span
+                                    id="result-file-id">PDF-892-OMEGA</span>
+                            </div>
+                            <div><span class="text-slate-500">CONFIDENCE:</span> <span id="result-confidence"
+                                    class="text-fbi-green">98.4%</span></div>
+
+                            <div class="col-span-2 bg-black p-4 border border-fbi-border mt-2">
+                                <p class="text-fbi-red font-bold mb-2">[EXTRACTED CAUSE OF DEATH]</p>
+                                <p id="result-cause">Acute myocardial infarction triggered by undetermined chemical
+                                    agent. Traces of synthetics found in pulmonary pathways.</p>
+                            </div>
+
+                            <div class="col-span-2 bg-black p-4 border border-fbi-border">
+                                <p class="text-fbi-accent font-bold mb-2">[ESTIMATED TIME OF DEATH]</p>
+                                <p id="result-time">Based on Algor Mortis data and API weather logs (14°C Ambient):
+                                    <br><b>Estimated: 03:15 AM - 04:30 AM (UTC-5)</b>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-map" class="view-section hidden h-full">
+                <div class="data-panel h-[600px] w-full flex flex-col p-2 relative">
+                    <div
+                        class="flex justify-between items-center px-4 py-2 bg-black border border-fbi-border mb-2 z-10">
+                        <span class="text-sm font-bold text-white uppercase"><i
+                                class="fa-solid fa-crosshairs text-fbi-red mr-2"></i>Live Geo-Tracking Grid</span>
+                        <span class="text-[10px] font-mono text-fbi-green blinking">SATELLITE LINK
+                            ESTABLISHED</span>
+                    </div>
+
+                    <div class="flex-1 bg-black border border-fbi-border relative overflow-hidden"
+                        id="real-map-container">
+                        <div id="mapbox-canvas" class="w-full h-full"></div>
+
+                        <div
+                            class="absolute top-4 left-4 bg-black/80 border border-fbi-accent p-4 backdrop-blur-md z-[1000] flex flex-col gap-3">
+                            <h3 class="text-fbi-accent font-bold font-mono text-sm tracking-widest">SUSPECT TRACKING
+                            </h3>
+                            <p class="text-slate-400 font-mono text-[10px] mb-1">Load Mobile/CCTV Metadata</p>
+
+                            <button onclick="document.getElementById('geo-upload').click()"
+                                class="bg-fbi-border hover:bg-fbi-accent hover:text-black transition px-4 py-2 text-xs font-bold uppercase text-white font-mono border border-fbi-accent">
+                                <i class="fa-solid fa-file-arrow-up mr-2"></i>Upload Metadata (.JSON)
+                            </button>
+                            <input type="file" id="geo-upload" accept=".json" class="hidden"
+                                onchange="processGeoData(event)">
+
+                            <div id="geo-status" class="hidden mt-2">
+                                <p class="text-slate-400 font-mono text-[10px]">STATUS: <span
+                                        class="text-fbi-green blinking">PLOTTING ROUTE...</span></p>
+                                <p class="text-slate-400 font-mono text-[10px]">WAYPOINTS: <span id="geo-waypoints"
+                                        class="text-white">0</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-cyber" class="view-section hidden h-full mb-10">
+                <div class="data-panel p-6 h-[600px] flex flex-col">
+                    <h2 class="text-xl font-bold text-white uppercase mb-2 border-b border-fbi-border pb-2"><i
+                            class="fa-solid fa-network-wired text-purple-500 mr-2"></i>Packet Sniffer & Decryption
+                    </h2>
+                    <div
+                        class="flex-1 bg-black border border-fbi-border p-4 font-mono text-[10px] text-purple-400 overflow-hidden relative flex flex-col">
+
+                        <div id="hex-dump"
+                            class="absolute inset-0 space-y-1 opacity-20 pointer-events-none p-4 overflow-hidden">
+                        </div>
+
+                        <div class="relative z-10 flex flex-col h-full">
+                            <div id="cyber-upload-phase" class="flex-1 flex flex-col items-center justify-center">
+                                <i
+                                    class="fa-solid fa-server text-6xl text-purple-500 mb-6 drop-shadow-[0_0_15px_rgba(168,85,247,0.5)]"></i>
+                                <h3 class="text-xl font-bold text-white uppercase mb-4">Deep Packet & Log Inspector
+                                </h3>
+                                <button onclick="startCyberScan()"
+                                    class="bg-purple-900/40 border border-purple-500 text-purple-300 hover:bg-purple-500 hover:text-black transition px-6 py-3 font-bold uppercase text-sm cursor-pointer shadow-[0_0_10px_rgba(168,85,247,0.3)]">
+                                    <i class="fa-solid fa-file-code mr-2"></i>Upload Server Logs (.TXT)
+                                </button>
+                            </div>
+
+                            <div id="cyber-scan-phase"
+                                class="hidden flex-1 flex flex-col items-center justify-center text-purple-500 blinking">
+                                <i class="fa-solid fa-shield-virus fa-spin text-5xl mb-4"></i>
+                                <p class="text-sm font-bold uppercase tracking-widest text-white">Running Deep
+                                    Packet
+                                    Inspection...</p>
+                            </div>
+
+                            <div id="cyber-result-phase" class="hidden flex-1 flex flex-col text-sm space-y-4 pt-2">
+                                <div class="flex justify-between items-center border-b border-purple-500/50 pb-2">
+                                    <span class="font-bold text-purple-400 uppercase tracking-widest">>> Scan
+                                        Complete</span>
+                                    <button onclick="resetCyber()"
+                                        class="text-[10px] border border-purple-500 text-purple-400 px-3 py-1 hover:bg-purple-500 hover:text-black transition uppercase font-bold">New
+                                        Scan</button>
+                                </div>
+                                <div class="grid grid-cols-2 gap-4 mt-2">
+                                    <div class="bg-black/80 border border-purple-500/50 p-4">
+                                        <p class="text-slate-500 text-[10px] uppercase tracking-widest mb-1">Threat
+                                            Level</p>
+                                        <p id="cyber-threat" class="text-2xl font-bold text-fbi-red">CRITICAL</p>
+                                    </div>
+                                    <div class="bg-black/80 border border-purple-500/50 p-4">
+                                        <p class="text-slate-500 text-[10px] uppercase tracking-widest mb-1">
+                                            Suspicious
+                                            IPs Detected</p>
+                                        <p id="cyber-ips" class="text-purple-300 font-bold font-mono text-xs">...
+                                        </p>
+                                    </div>
+                                    <div class="col-span-2 bg-black/80 border border-purple-500/50 p-4">
+                                        <p class="text-slate-500 text-[10px] uppercase tracking-widest mb-2">
+                                            Analysis
+                                            Summary</p>
+                                        <p id="cyber-summary" class="text-white font-mono text-xs leading-relaxed">
+                                            ...
+                                        </p>
+                                    </div>
+                                    <div class="col-span-2 bg-black/80 border border-purple-500/50 p-4">
+                                        <p class="text-slate-500 text-[10px] uppercase tracking-widest mb-2">
+                                            Recommended
+                                            Action</p>
+                                        <p id="cyber-action" class="text-fbi-accent font-bold font-mono text-xs">...
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-bio" class="view-section hidden">
+                <div class="data-panel p-6">
+                    <h2 class="text-xl font-bold text-white uppercase mb-6 border-b border-fbi-border pb-2"><i
+                            class="fa-solid fa-fingerprint text-fbi-accent mr-2"></i>Facial Recognition Match</h2>
+                    <div class="flex gap-8">
+                        <div onclick="startFaceScan()"
+                            class="w-64 h-64 bg-black border border-fbi-border relative overflow-hidden flex flex-col items-center justify-center group cursor-pointer">
+                            <div
+                                class="absolute top-0 w-full h-1 bg-fbi-accent shadow-[0_0_15px_#00f0ff] animate-[sweep_3s_infinite_alternate_ease-in-out] z-10">
+                            </div>
+                            <div id="bio-image-preview"
+                                class="absolute inset-0 flex items-center justify-center opacity-40">
+                                <i
+                                    class="fa-solid fa-user-secret text-8xl text-slate-700 group-hover:text-fbi-accent transition"></i>
+                            </div>
+                            <div class="absolute bottom-2 text-[10px] font-mono text-fbi-accent bg-black/80 px-2 z-10">
+                                CLICK TO UPLOAD SUSPECT PHOTO</div>
+                        </div>
+
+                        <div id="bio-scanning"
+                            class="hidden flex-1 flex flex-col justify-center items-center font-mono text-fbi-alert blinking">
+                            <i class="fa-solid fa-crosshairs fa-spin text-4xl mb-4"></i>
+                            <p>RUNNING BIOMETRIC COMPARISON AGAINST GLOBAL DATABASE...</p>
+                        </div>
+
+                        <div id="bio-results"
+                            class="flex-1 font-mono text-sm space-y-4 text-slate-300 mt-4 opacity-30 transition-opacity duration-500">
+                            <p id="bio-confidence" class="text-fbi-green font-bold">>> AWAITING UPLOAD...</p>
+                            <p><span class="text-slate-500">NAME:</span> <span id="bio-name">UNKNOWN</span></p>
+                            <p><span class="text-slate-500">KNOWN ALIAS:</span> <span id="bio-alias"
+                                    class="text-white">N/A</span></p>
+                            <p><span class="text-slate-500">D.O.B:</span> <span id="bio-dob"
+                                    class="text-white">N/A</span></p>
+                            <p><span class="text-slate-500">PRIOR OFFENSES:</span> <span id="bio-record"
+                                    class="text-white">N/A</span></p>
+                            <p><span class="text-slate-500">WARRANT:</span> <span id="bio-warrant"
+                                    class="text-fbi-red font-bold blinking">N/A</span></p>
+                            <button
+                                class="bg-fbi-border hover:bg-fbi-accent hover:text-black transition px-6 py-2 uppercase font-bold text-xs mt-4">PULL
+                                FULL DOSSIER</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="view-sigint" class="view-section hidden h-full mb-10">
+                <div class="data-panel p-6 flex flex-col h-[600px]">
+                    <h2 class="text-xl font-bold text-white uppercase mb-4 border-b border-fbi-border pb-2">
+                        <i class="fa-solid fa-tower-cell text-yellow-500 mr-2"></i>Signal Intelligence (SIGINT)
+                    </h2>
+
+                    <div class="flex-1 grid grid-cols-3 gap-6">
+                        <div class="col-span-2 flex flex-col gap-4">
+                            <div class="bg-black border border-slate-800 p-6 flex-1 flex flex-col justify-center items-center relative overflow-hidden group cursor-pointer"
+                                onclick="document.getElementById('audio-upload').click()">
+                                <input type="file" id="audio-upload" accept="audio/*" class="hidden"
+                                    onchange="processAudio(this)">
+
+                                <div id="audio-idle" class="text-center z-10">
+                                    <i
+                                        class="fa-solid fa-microphone-lines text-6xl text-yellow-500 mb-4 opacity-70 group-hover:opacity-100 group-hover:scale-110 transition"></i>
+                                    <h3 class="text-white font-bold tracking-widest uppercase">Intercept Audio
+                                        Signal
+                                    </h3>
+                                    <p class="text-xs text-slate-500 font-mono mt-2">UPLOAD .MP3 / .WAV WIRETAP</p>
+                                </div>
+
+                                <div id="waveform-container" class="w-full hidden z-10">
+                                    <div id="waveform" class="w-full"></div>
+                                    <div class="flex justify-between items-center mt-4 border-t border-slate-800 pt-2">
+                                        <button id="play-btn"
+                                            class="text-yellow-500 hover:text-white font-bold uppercase text-xs tracking-widest"><i
+                                                class="fa-solid fa-play mr-2"></i>Play Audio</button>
+                                        <span class="text-xs font-mono text-fbi-green blinking">SIGNAL
+                                            DECRYPTED</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-black border border-slate-800 p-4 h-32">
+                                <h4
+                                    class="text-xs text-slate-500 font-bold uppercase tracking-widest mb-2 border-b border-slate-800 pb-1">
+                                    Live Intercept Transcript</h4>
+                                <p id="sigint-transcript" class="text-white font-mono text-sm opacity-50">>>
+                                    Awaiting
+                                    signal decryption...</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-black border border-slate-800 p-6 flex flex-col gap-4">
+                            <h4
+                                class="text-yellow-500 font-bold uppercase tracking-widest border-b border-yellow-500/30 pb-2">
+                                <i class="fa-solid fa-brain mr-2"></i>Acoustic AI Profile
+                            </h4>
+
+                            <div id="sigint-loading"
+                                class="hidden flex-1 flex flex-col items-center justify-center text-yellow-500 blinking">
+                                <i class="fa-solid fa-satellite-dish fa-spin text-4xl mb-4"></i>
+                                <p class="text-[10px] text-center font-mono">ISOLATING FREQUENCIES...</p>
+                            </div>
+
+                            <div id="sigint-results" class="hidden flex-1 flex flex-col gap-4">
+                                <div>
+                                    <p class="text-[10px] text-slate-500 uppercase font-bold">Vocal Stress Level</p>
+                                    <p id="sigint-stress" class="text-2xl font-bold text-fbi-red">...</p>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] text-slate-500 uppercase font-bold">Deception Probability
+                                    </p>
+                                    <div class="w-full bg-slate-800 h-2 mt-1 rounded overflow-hidden">
+                                        <div id="sigint-deception-bar"
+                                            class="bg-yellow-500 h-full w-0 transition-all duration-1000"></div>
+                                    </div>
+                                    <p id="sigint-deception" class="text-xs font-mono text-yellow-500 mt-1">...</p>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] text-slate-500 uppercase font-bold">Background Acoustics
+                                    </p>
+                                    <p id="sigint-background" class="text-sm font-mono text-fbi-accent">...</p>
+                                </div>
+                                <div class="mt-auto border-t border-slate-800 pt-4">
+                                    <p class="text-[10px] text-slate-500 uppercase font-bold">Tactical Insight</p>
+                                    <p id="sigint-insight" class="text-xs font-mono text-white mt-1">...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <style>
+        @keyframes fillBar {
+            to {
+                width: 100%;
+            }
+        }
+
+        @keyframes sweep {
+            0% {
+                top: 0%;
+            }
+
+            100% {
+                top: 100%;
+            }
+        }
+    </style>
+    <script>
+        // 1. Tab Switcher
+        function switchTab(tabName, btnElement) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-fbi-border/50', 'border-fbi-accent', 'text-fbi-accent');
+                btn.classList.add('border-transparent', 'text-slate-400');
+                if (btn.querySelector('.fa-chevron-right')) btn.querySelector('.fa-chevron-right').remove();
+            });
+
+            btnElement.classList.remove('border-transparent', 'text-slate-400');
+            btnElement.classList.add('bg-fbi-border/50', 'border-fbi-accent', 'text-fbi-accent');
+            btnElement.innerHTML += '<i class="fa-solid fa-chevron-right text-[10px] mt-1"></i>';
+        }
+
+        // 2. Interactive Autopsy Scanner
+        // 2. REAL Interactive Autopsy Scanner
+        async function startAutopsyScan() {
+            // Create a hidden file input so the user can select a real PDF
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = 'application/pdf';
+
+            fileInput.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                // Move to Scanning UI
+                document.getElementById('upload-phase').classList.add('hidden');
+                document.getElementById('scan-phase').classList.remove('hidden');
+
+                // Prepare the file to send to our Python Server
+                const formData = new FormData();
+                formData.append("file", file);
+
+                try {
+                    // Send it to the backend!
+                    const response = await fetch("/api/parse-autopsy", {
+                        method: "POST",
+                        body: formData
+                    });
+
+                    const data = await response.json();
+
+                    if (data.error) {
+                        alert("System Error: " + data.error);
+                        resetAutopsy();
+                        return;
+                    }
+
+                    // Inject the REAL AI data into the results panel
+                    document.getElementById('result-file-id').innerText = data.file_id;
+                    document.getElementById('result-confidence').innerText = data.confidence;
+                    document.getElementById('result-cause').innerText = data.cause_of_death;
+                    document.getElementById('result-time').innerHTML = `<b>Estimated: ${data.time_of_death}</b>`;
+
+                    // Show Results
+                    document.getElementById('scan-phase').classList.add('hidden');
+                    document.getElementById('result-phase').classList.remove('hidden');
+
+                } catch (error) {
+                    console.error("Connection failed. Is the Python server running?", error);
+                    alert("Could not connect to the Backend AI Server.");
+                    resetAutopsy();
+                }
+            };
+
+            fileInput.click(); // Trigger the file picker
+        }
+
+        function resetAutopsy() {
+            document.getElementById('result-phase').classList.add('hidden');
+            document.getElementById('upload-phase').classList.remove('hidden');
+        }
+        // 3. REAL FACE SCANNER (Sends to Python Backend)
+        // 3. REAL FACE SCANNER (Sends to Python Backend & Updates Dashboard)
+        async function startFaceScan() {
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = 'image/*';
+
+            fileInput.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    // 1. Show image on the Biometrics Tab
+                    document.getElementById('bio-image-preview').innerHTML = `<img src="${event.target.result}" class="w-full h-full object-cover" />`;
+
+                    // 2. Clone image to the Command Net Dashboard (with a cool mugshot filter!)
+                    const dashFrame = document.getElementById('dash-pic-frame');
+                    if (dashFrame) {
+                        dashFrame.innerHTML = `
+                            <img src="${event.target.result}" class="w-full h-full object-cover opacity-80 filter grayscale contrast-125" />
+                            <div class="absolute top-0 left-0 w-full h-1 bg-fbi-green animate-[bounce_2s_infinite] z-10"></div>
+                        `;
+                    }
+                }
+                reader.readAsDataURL(file);
+
+                document.getElementById('bio-results').classList.add('opacity-30', 'hidden');
+                document.getElementById('bio-scanning').classList.remove('hidden');
+
+                const formData = new FormData();
+                formData.append("file", file);
+
+                try {
+                    const response = await fetch("/api/face-match", { method: "POST", body: formData });
+                    const data = await response.json();
+
+                    if (data.error) { alert("System Error: " + data.error); return; }
+
+                    // Update the Biometrics Tab
+                    document.getElementById('bio-confidence').innerText = ">> MATCH FOUND: " + data.match_confidence;
+                    document.getElementById('bio-name').innerText = data.name;
+                    document.getElementById('bio-alias').innerText = "'" + data.alias + "'";
+                    document.getElementById('bio-warrant').innerText = data.warrant_status;
+
+                    // NEW DOSSIER DATA:
+                    if (document.getElementById('bio-dob')) document.getElementById('bio-dob').innerText = data.dob;
+                    if (document.getElementById('bio-record')) document.getElementById('bio-record').innerText = data.criminal_record;
+
+                    // NEW: Update the main Command Net Dashboard live!
+                    const dashId = document.getElementById('dash-match-id');
+                    const dashConf = document.getElementById('dash-match-conf');
+                    if (dashId) dashId.innerText = `ID: ${data.name.toUpperCase()} [ALIAS: '${data.alias.toUpperCase()}']`;
+                    if (dashConf) dashConf.innerText = data.match_confidence;
+
+                    document.getElementById('bio-scanning').classList.add('hidden');
+                    document.getElementById('bio-results').classList.remove('hidden', 'opacity-30');
+                } catch (error) {
+                    console.error(error);
+                    alert("Could not connect to the Backend AI Server.");
+                }
+            };
+            fileInput.click();
+        }
+        // 7. REAL-TIME EVENT TRACKER & DYNAMIC RADAR
+
+        // --- A. THE REAL AI STREAM ---
+        function logToTerminal(message, type = 'SYS') {
+            const box = document.getElementById('terminal-box');
+            if (!box) return;
+            const colors = { 'SYS': 'text-fbi-green', 'GEO': 'text-fbi-accent', 'WARN': 'text-fbi-red', 'CYBER': 'text-purple-400', 'AUTOPSY': 'text-slate-400', 'BIO': 'text-fbi-green' };
+            const color = colors[type] || 'text-white';
+            const time = new Date().toISOString().split('T')[1].split('.')[0];
+
+            const newLog = document.createElement('div');
+            newLog.innerHTML = `<span class="text-slate-600">[${time}]</span> <span class='${color}'>[${type}]</span> ${message}`;
+            box.appendChild(newLog);
+            if (box.children.length > 8) box.removeChild(box.firstChild);
+        }
+
+        // Hook into real tab clicks
+        const originalSwitchTabStream = switchTab;
+        switchTab = function (tabName, btnElement) {
+            originalSwitchTabStream(tabName, btnElement);
+            logToTerminal(`Operator accessed secure module: ${tabName.toUpperCase()}`, 'SYS');
+        }
+
+        // Hook into real file uploads
+        document.addEventListener('change', (e) => {
+            if (e.target.type === 'file' && e.target.files.length > 0) {
+                const fileName = e.target.files[0].name;
+                const ext = fileName.split('.').pop().toLowerCase();
+
+                if (ext === 'json') logToTerminal(`Metadata ingested. Parsing route data...`, 'GEO');
+                else if (ext === 'txt' || ext === 'log') logToTerminal(`Initiating deep packet inspection on ${fileName}...`, 'CYBER');
+                else if (ext === 'pdf') logToTerminal(`Queuing medical document for NLP extraction...`, 'AUTOPSY');
+                else logToTerminal(`Running global facial recognition scan...`, 'BIO');
+            }
+        });
+
+        logToTerminal("Secure connection established.", "SYS");
+        logToTerminal("Awaiting operator input...", "SYS");
+
+
+        // --- B. THE LIVE ANOMALY RADAR ---
+        let radarChartInstance = null;
+        const ctx = document.getElementById('radarChart')?.getContext('2d');
+        if (ctx) {
+            radarChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['T-30s', 'T-25s', 'T-20s', 'T-15s', 'T-10s', 'T-5s', 'NOW'],
+                    datasets: [{
+                        data: [5, 8, 12, 6, 9, 15, 10],
+                        borderColor: '#00f0ff',
+                        backgroundColor: 'rgba(0, 240, 255, 0.1)',
+                        borderWidth: 1,
+                        stepped: true,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 500 }, // Smooth animation
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { display: false, min: 0, max: 100 },
+                        x: { ticks: { color: '#475569', font: { family: 'monospace' } } }
+                    }
+                }
+            });
+
+            // Update the radar dynamically every 5 seconds
+            setInterval(() => {
+                if (!radarChartInstance) return;
+                let currentData = radarChartInstance.data.datasets[0].data;
+                currentData.shift(); // Remove oldest data point
+
+                // Calculate a realistic new value
+                let baseLoad = 10;
+                let spike = Math.random() > 0.8 ? Math.floor(Math.random() * 60) + 30 : Math.floor(Math.random() * 15);
+
+                currentData.push(baseLoad + spike); // Add new data point
+                radarChartInstance.update(); // Visually animate chart
+            }, 5000);
+        }
+
+        // Live Hex Dump (Decorative)
+        setInterval(() => {
+            const hexBox = document.getElementById('hex-dump');
+            if (hexBox) {
+                const randomHex = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join(' ');
+                const newHex = document.createElement('div');
+                newHex.innerText = `0x${Math.floor(Math.random() * 10000).toString(16).padStart(4, '0')}  ${randomHex.toUpperCase()}`;
+                hexBox.appendChild(newHex);
+                if (hexBox.children.length > 25) hexBox.removeChild(hexBox.firstChild);
+            }
+        }, 150);
+
+        // Live UTC Clock
+        setInterval(() => {
+            const clockEl = document.getElementById('clock');
+            if (clockEl) clockEl.innerText = new Date().toISOString().split('T')[1].split('.')[0];
+        }, 1000);
+        // 4. REAL MAPBOX GEO-TRACKING WITH ROUTE PLOTTING
+        // 4. OPEN-SOURCE GEO-TRACKING (NO API KEY NEEDED!)
+        var fbiMap = null;
+        var currentMarker = null;
+        var currentRoute = null;
+
+        function initMap() {
+            if (fbiMap) return;
+
+            // Initialize the map
+            fbiMap = L.map('mapbox-canvas').setView([40.7128, -74.0060], 13);
+
+            // Add Carto's Dark Matter theme (Free, No Auth required!)
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <a href="https://carto.com/">CARTO</a>',
+                subdomains: 'abcd',
+                maxZoom: 20
+            }).addTo(fbiMap);
+        }
+
+        const originalSwitchTabGeo = switchTab;
+        switchTab = function (tabName, btnElement) {
+            originalSwitchTabGeo(tabName, btnElement);
+            if (tabName === 'map') {
+                setTimeout(() => {
+                    initMap();
+                    fbiMap.invalidateSize(); // Fixes a glitch where the map loads grey
+                }, 100);
+            }
+        }
+
+        function processGeoData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            document.getElementById('geo-status').classList.remove('hidden');
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const data = JSON.parse(e.target.result.trim());
+                    const coordinates = data.coordinates;
+
+                    if (!coordinates || !Array.isArray(coordinates)) {
+                        alert("File read successfully, but it's missing the 'coordinates' array.");
+                        return;
+                    }
+
+                    if (!fbiMap) {
+                        alert("SYSTEM ERROR: Map engine not found.");
+                        return;
+                    }
+
+                    document.getElementById('geo-waypoints').innerText = coordinates.length;
+
+                    // Clear old tracking lines
+                    if (currentRoute) fbiMap.removeLayer(currentRoute);
+                    if (currentMarker) fbiMap.removeLayer(currentMarker);
+
+                    // Mapbox uses [Lng, Lat], Leaflet uses [Lat, Lng]. We flip them dynamically!
+                    const latLngs = coordinates.map(coord => [coord[1], coord[0]]);
+
+                    // Draw the glowing red line
+                    currentRoute = L.polyline(latLngs, { color: '#ff003c', weight: 4, opacity: 0.8 }).addTo(fbiMap);
+
+                    // Drop the pulsing tracker
+                    const lastCoord = latLngs[latLngs.length - 1];
+                    const customIcon = L.divIcon({
+                        className: 'custom-blip',
+                        html: `<div class="relative flex h-6 w-6"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-fbi-red opacity-75"></span><span class="relative inline-flex rounded-full h-6 w-6 bg-fbi-red border-2 border-white"></span></div>`,
+                        iconSize: [24, 24],
+                        iconAnchor: [12, 12]
+                    });
+
+                    currentMarker = L.marker(lastCoord, { icon: customIcon }).addTo(fbiMap);
+
+                    // Auto-zoom the camera to fit the path
+                    fbiMap.fitBounds(currentRoute.getBounds(), { padding: [50, 50] });
+
+                } catch (err) {
+                    alert("SYSTEM ERROR: " + err.message);
+                    console.error(err);
+                }
+            };
+            reader.readAsText(file);
+        }
+        // 5. REAL CYBER FORENSICS SCANNER
+        async function startCyberScan() {
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = '.txt,.log';
+
+            fileInput.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                document.getElementById('cyber-upload-phase').classList.add('hidden');
+                document.getElementById('cyber-scan-phase').classList.remove('hidden');
+
+                const formData = new FormData();
+                formData.append("file", file);
+
+                try {
+                    const response = await fetch("/api/cyber-scan", { method: "POST", body: formData });
+                    const data = await response.json();
+
+                    if (data.error) { alert("System Error: " + data.error); resetCyber(); return; }
+
+                    document.getElementById('cyber-threat').innerText = data.threat_level;
+                    document.getElementById('cyber-ips').innerText = data.suspicious_ips.join(", ");
+                    document.getElementById('cyber-summary').innerText = data.analysis_summary;
+                    document.getElementById('cyber-action').innerText = data.recommended_action;
+
+                    // Change Threat Level Color dynamically
+                    const threatEl = document.getElementById('cyber-threat');
+                    if (data.threat_level === "CRITICAL" || data.threat_level === "HIGH") { threatEl.className = "text-2xl font-bold text-fbi-red"; }
+                    else if (data.threat_level === "MEDIUM") { threatEl.className = "text-2xl font-bold text-fbi-alert"; }
+                    else { threatEl.className = "text-2xl font-bold text-fbi-green"; }
+
+                    document.getElementById('cyber-scan-phase').classList.add('hidden');
+                    document.getElementById('cyber-result-phase').classList.remove('hidden');
+                } catch (error) {
+                    console.error(error);
+                    alert("Could not connect to the Backend AI Server.");
+                    resetCyber();
+                }
+            };
+            fileInput.click();
+        }
+
+        function resetCyber() {
+            document.getElementById('cyber-result-phase').classList.add('hidden');
+            document.getElementById('cyber-upload-phase').classList.remove('hidden');
+        }
+        // 6. COMMAND NET: LIVE WEBCAM FEED
+        async function startLiveFeeds() {
+            try {
+                const videoElement = document.getElementById('real-webcam');
+                // Request access to the user's camera
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                videoElement.srcObject = stream;
+            } catch (err) {
+                console.error("Camera access denied:", err);
+                document.getElementById('real-webcam').outerHTML = `<div class="w-full h-full flex items-center justify-center text-fbi-red font-mono text-xs z-20">ERR: CAM OFFLINE</div>`;
+            }
+        }
+
+        // Start the camera immediately when the dashboard loads
+        startLiveFeeds();
+
+        // 8. AUTONOMOUS LIVE CAMERA TRACKER
+        async function autoScanWebcam() {
+            const video = document.getElementById('real-webcam');
+            // If camera is off or not loaded, skip this cycle
+            if (!video || video.readyState !== 4) return;
+
+            // 1. Create a hidden digital canvas to take a "photograph" of the video
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // 2. Convert the photograph to a file and send it to Python
+            canvas.toBlob(async (blob) => {
+                const formData = new FormData();
+                formData.append('file', blob, 'webcam_frame.jpg');
+
+                try {
+                    // Make the camera border flash red so the operator knows it's scanning
+                    const camBox = video.parentElement;
+                    camBox.classList.add('border-fbi-red');
+                    setTimeout(() => camBox.classList.remove('border-fbi-red'), 600);
+
+                    const response = await fetch("/api/live-cam-scan", { method: "POST", body: formData });
+                    const data = await response.json();
+
+                    // 3. If Gemini detects a face, trigger the alarm on the Dashboard!
+                    if (data.status === "MATCH") {
+                        document.getElementById('dash-match-id').innerText = `ID: ${data.name.toUpperCase()} [ALIAS: '${data.alias}']`;
+                        document.getElementById('dash-match-conf').innerText = data.match_confidence;
+
+                        // Push the actual webcam screenshot to the mugshot frame
+                        const dashFrame = document.getElementById('dash-pic-frame');
+                        if (dashFrame) {
+                            dashFrame.innerHTML = `
+                                <img src="${canvas.toDataURL()}" class="w-full h-full object-cover opacity-80 filter grayscale contrast-125" />
+                                <div class="absolute top-0 left-0 w-full h-1 bg-fbi-red animate-[bounce_2s_infinite] z-10"></div>
+                            `;
+                            // Turn the frame border red to indicate a live match
+                            dashFrame.className = "w-24 h-24 border-2 border-fbi-red border-dashed flex items-center justify-center relative bg-fbi-red/10 overflow-hidden";
+                        }
+
+                        // Log it in the live terminal
+                        logToTerminal(`TARGET MATCH: ${data.alias} located on CAM-01`, 'WARN');
+                    }
+                } catch (error) {
+                    console.log("Auto-scan cycle skipped.");
+                }
+            }, 'image/jpeg');
+        }
+
+        // Run the secret snapshot protocol every 12 seconds
+        setInterval(autoScanWebcam, 12000);
+        // 9. SIGINT & WIRETAP ANALYZER
+        let wavesurfer = null;
+
+        async function processAudio(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            // UI Swaps
+            document.getElementById('audio-idle').classList.add('hidden');
+            document.getElementById('waveform-container').classList.remove('hidden');
+            document.getElementById('sigint-results').classList.add('hidden');
+            document.getElementById('sigint-loading').classList.remove('hidden');
+
+            // Initialize WaveSurfer if it doesn't exist
+            if (!wavesurfer) {
+                wavesurfer = WaveSurfer.create({
+                    container: '#waveform',
+                    waveColor: '#1c3144',
+                    progressColor: '#eab308', // Yellow-500
+                    cursorColor: '#ffffff',
+                    barWidth: 2,
+                    barRadius: 3,
+                    height: 100,
+                });
+
+                document.getElementById('play-btn').onclick = () => {
+                    wavesurfer.playPause();
+                    const icon = wavesurfer.isPlaying() ? 'fa-pause' : 'fa-play';
+                    document.getElementById('play-btn').innerHTML = `<i class="fa-solid ${icon} mr-2"></i>${wavesurfer.isPlaying() ? 'PAUSE' : 'PLAY'} AUDIO`;
+                };
+            }
+
+            // Load the audio file into the visualizer
+            const objectUrl = URL.createObjectURL(file);
+            wavesurfer.load(objectUrl);
+            logToTerminal(`Audio signal intercepted. Isolating background frequencies...`, 'SYS');
+
+            // Fetch AI Forensic Data
+            try {
+                const response = await fetch("/api/sigint-scan", { method: "POST" });
+                const data = await response.json();
+
+                if (data.error) { alert(data.error); return; }
+
+                // Populate UI
+                document.getElementById('sigint-transcript').innerText = ">> " + data.transcript_snippet;
+
+                const stressEl = document.getElementById('sigint-stress');
+                stressEl.innerText = data.stress_level;
+                stressEl.className = data.stress_level === 'CRITICAL' ? 'text-2xl font-bold text-fbi-red blinking' : 'text-2xl font-bold text-yellow-500';
+
+                document.getElementById('sigint-deception').innerText = data.deception_probability;
+                document.getElementById('sigint-deception-bar').style.width = data.deception_probability;
+                document.getElementById('sigint-background').innerText = data.background_acoustics;
+                document.getElementById('sigint-insight').innerText = data.tactical_insight;
+
+                document.getElementById('sigint-loading').classList.add('hidden');
+                document.getElementById('sigint-results').classList.remove('hidden');
+
+            } catch (err) {
+                console.error("SIGINT Error:", err);
+            }
+        }
+        // 10. CINEMATIC BOOT SEQUENCE & FULLSCREEN
+        const bootLines = [
+            "INITIALIZING AIVENTRA KERNEL v4.0.2...",
+            "ESTABLISHING SECURE UPLINK...",
+            "DECRYPTING LOCAL DATA STORES... [OK]",
+            "MOUNTING BIOMETRIC DATABASE... [OK]",
+            "CONNECTING TO ORBITAL SATELLITE SAT-X9... [OK]",
+            "BYPASSING FIREWALL PROTOCOLS... [OK]",
+            "ACCESS GRANTED. WELCOME, OPERATOR."
+        ];
+
+        window.onload = () => {
+            const bootTextDiv = document.getElementById('boot-text');
+            const bootScreen = document.getElementById('boot-screen');
+            let delay = 0;
+
+            // Type out each line with a slight delay
+            bootLines.forEach((line, index) => {
+                setTimeout(() => {
+                    const p = document.createElement('p');
+                    p.innerText = "> " + line;
+                    bootTextDiv.appendChild(p);
+                }, delay);
+                // Make the delays random so it looks like it's actually processing!
+                delay += Math.floor(Math.random() * 400) + 200;
+            });
+
+            // Fade the black screen away completely after the text finishes
+            setTimeout(() => {
+                bootScreen.style.opacity = '0';
+                setTimeout(() => bootScreen.remove(), 1000); // Remove from HTML so you can click things
+            }, delay + 800);
+        };
+
+        // Fullscreen Toggle Function
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Error attempting to enable fullscreen: ${err.message}`);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+    </script>
+</body>
+
+</html>
